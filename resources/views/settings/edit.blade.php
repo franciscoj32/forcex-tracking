@@ -24,6 +24,15 @@
                             <span class="block text-sm text-slate-600">Tareas con lista y calendario, post-it flotante, pizarra de oficina, avisos en la campanita y cumpleaños. Apagado, no aparece en ninguna pantalla ni hace consultas.</span>
                         </span>
                     </label>
+                    <input type="hidden" name="modulo_chat" value="0">
+                    <label class="flex cursor-pointer items-start gap-3 rounded-md border border-slate-200 p-3 hover:bg-slate-50">
+                        <input type="checkbox" name="modulo_chat" value="1" class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-600/30"
+                            @checked(old('modulo_chat', $settings->modulo_chat))>
+                        <span>
+                            <span class="block font-medium text-slate-900">En línea y chat interno</span>
+                            <span class="block text-sm text-slate-600">Indicador "en línea" en la barra superior con quiénes están conectados y chat privado uno a uno. El historial de ingresos de Usuarios queda siempre activo.</span>
+                        </span>
+                    </label>
                 </div>
             </section>
         @endcan

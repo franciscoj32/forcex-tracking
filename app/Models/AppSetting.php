@@ -35,11 +35,13 @@ class AppSetting extends Model
         'cotizacion_validez_dias',
         // Modulos opcionales (solo Desarrollo)
         'modulo_productividad',
+        'modulo_chat',
     ];
 
     /** Modulos opcionales: clave => columna de app_settings. */
     public const MODULES = [
         'productividad' => 'modulo_productividad',
+        'chat' => 'modulo_chat',
     ];
 
     /** Condiciones por defecto de las cotizaciones (se editan en Configuracion). */
@@ -71,6 +73,7 @@ class AppSetting extends Model
             'alerta_horas_prealerta' => 'integer',
             'cotizacion_validez_dias' => 'integer',
             'modulo_productividad' => 'boolean',
+            'modulo_chat' => 'boolean',
         ];
     }
 

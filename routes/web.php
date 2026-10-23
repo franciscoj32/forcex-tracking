@@ -131,6 +131,7 @@ Route::middleware('auth')->group(function () {
 
     // Modulo opcional: apagado en Configuracion, sus rutas no existen.
     Route::middleware('module:productividad')->group(base_path('routes/productivity.php'));
+    Route::middleware('module:chat')->group(base_path('routes/chat.php'));
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

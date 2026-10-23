@@ -42,7 +42,11 @@ class UserController extends Controller
     {
         $this->ensureManagedUser($user);
 
-        return view('users.show', compact('user'));
+        return view('users.show', [
+            'user' => $user,
+            // Conexiones de los ultimos 7 dias (se guardan 30).
+            'logins' => $user->logins()->where('ingreso_en', '>=', now()->subDays(7)->startOfDay())->latest('ingreso_en')->get(),
+        ]);
     }
 
     public function edit(User $user): View

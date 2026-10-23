@@ -86,7 +86,39 @@ class User extends Authenticatable
             'password' => 'hashed',
             'acceso_portal' => 'boolean',
             'fecha_nacimiento' => 'date',
+            'ultimo_ingreso_en' => 'datetime',
+            'ultimo_acceso_en' => 'datetime',
+            'desconectado_en' => 'datetime',
         ];
+    }
+
+    /** Minutos sin actividad para dejar de figurar "en linea". */
+    public const ONLINE_MINUTES = 5;
+
+    /** Actividad reciente y sin haber cerrado sesion despues. */
+    public function isOnline(): bool
+    {
+        return $this->ultimo_acceso_en !== null
+            && $this->ultimo_acceso_en->gte(now()->subMinutes(self::ONLINE_MINUTES))
+            && ($this->desconectado_en === null || $this->desconectado_en->lt($this->ultimo_acceso_en));
+    }
+
+    public function scopeOnline(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->where('ultimo_acceso_en', '>=', now()->subMinutes(self::ONLINE_MINUTES))
+            ->where(fn ($open) => $open->whereNull('desconectado_en')->orWhereColumn('desconectado_en', '<', 'ultimo_acceso_en'));
+    }
+
+    public function logins(): HasMany
+    {
+        return $this->hasMany(UserLogin::class);
+    }
+
+    /** Iniciales para el avatar (maximo 2 letras). */
+    public function initials(): string
+    {
+        return collect(preg_split('/\s+/', trim($this->name)))
+            ->filter()->take(2)->map(fn ($word) => mb_strtoupper(mb_substr($word, 0, 1)))->join('');
     }
 
     /**

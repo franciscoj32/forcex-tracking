@@ -4,7 +4,10 @@ namespace App\Providers;
 
 use App\Models\AppSetting;
 use App\Models\User;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -28,6 +31,11 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->registerGates();
 
+        // Historial de ingresos (siempre activo). La clase no esta en app/Listeners
+        // para que Laravel no la registre dos veces por descubrimiento automatico.
+        Event::listen(Login::class, [\App\Services\Presence\SessionTracker::class, 'login']);
+        Event::listen(Logout::class, [\App\Services\Presence\SessionTracker::class, 'logout']);
+
         View::composer('layouts.app', function ($view): void {
             $pendingMigrations = 0;
             $user = auth()->user();
@@ -49,6 +57,25 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $view->with('pendingMigrations', $pendingMigrations);
+        });
+
+        // Modulo "En linea y chat": cuantos estan conectados y mensajes sin leer.
+        View::composer('layouts.app', function ($view): void {
+            $user = auth()->user();
+
+            if (! $user instanceof User || ! $user->can('use-chat')) {
+                $view->with('teamChat', null);
+
+                return;
+            }
+
+            $chat = app(\App\Services\Presence\TeamChat::class);
+
+            $view->with('teamChat', [
+                'online' => $chat->onlineCount($user),
+                'unread' => $chat->unreadCount($user),
+                'recent' => $chat->newUnreadSince($user, now()->subDay()),
+            ]);
         });
 
         // Modulo de Productividad: campanita, post-it y saludo de cumpleanos.
@@ -125,6 +152,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Modulo opcional de Productividad y Cultura (tareas, pizarra, avisos, cumpleanos).
         Gate::define('use-productivity', fn (User $user): bool => $user->isInternal() && AppSetting::moduleEnabled('productividad'));
+        // Modulo opcional "En linea y chat".
+        Gate::define('use-chat', fn (User $user): bool => $user->isInternal() && AppSetting::moduleEnabled('chat'));
         // Pizarra de oficina: publica la Gerencia.
         Gate::define('manage-announcements', fn (User $user): bool => $user->isAdmin() && AppSetting::moduleEnabled('productividad'));
     }

@@ -51,6 +51,7 @@ Schedule::call(function () {
 })->name('limpiar-avisos-leidos')->dailyAt('03:10')->withoutOverlapping();
 
 // Limpia las acciones viejas sobre alertas (vista / pospuesta) de mas de 90 dias.
-Schedule::command('model:prune', ['--model' => [\App\Models\ShipmentAlertState::class]])
+// Tambien: historial de ingresos de mas de 30 dias y mensajes del chat de mas de 90.
+Schedule::command('model:prune', ['--model' => [\App\Models\ShipmentAlertState::class, \App\Models\UserLogin::class, \App\Models\ChatMessage::class]])
     ->dailyAt('03:00')
     ->withoutOverlapping();
