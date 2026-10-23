@@ -347,6 +347,65 @@ Alpine.data('quotationForm', (config = {}) => ({
 
 const jsonHeaders = { headers: { Accept: 'application/json' } };
 
+// Avisos de la esquina compartidos (campanita y chat): maximo 3, se van solos.
+Alpine.store('fxToasts', {
+    items: [],
+    seen: new Set(),
+
+    /** Devuelve true si el aviso es nuevo y se mostro. */
+    push(notice) {
+        if (this.seen.has(notice.id)) {
+            return false;
+        }
+        this.seen.add(notice.id);
+        if (this.items.length >= 3) {
+            this.dismiss(this.items[0]);
+        }
+        this.items.push({ ...notice, key: `${notice.id}-${Date.now()}`, show: false, timer: null });
+        // Se toma el objeto reactivo para que la entrada se anime.
+        const toast = this.items[this.items.length - 1];
+        requestAnimationFrame(() => {
+            toast.show = true;
+        });
+        this.schedule(toast, 6000);
+
+        return true;
+    },
+
+    schedule(toast, ms) {
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => this.dismiss(toast), ms);
+    },
+
+    pause(toast) {
+        clearTimeout(toast.timer);
+    },
+
+    resume(toast) {
+        this.schedule(toast, 2500);
+    },
+
+    dismiss(toast) {
+        if (!toast) {
+            return;
+        }
+        clearTimeout(toast.timer);
+        toast.show = false;
+        setTimeout(() => {
+            this.items = this.items.filter((item) => item.key !== toast.key);
+        }, 250);
+    },
+
+    open(toast) {
+        this.dismiss(toast);
+        if (toast.chat_user) {
+            window.dispatchEvent(new CustomEvent('open-chat', { detail: toast.chat_user }));
+        } else if (toast.url) {
+            window.location.href = toast.url;
+        }
+    },
+});
+
 // Post-it flotante: tareas de hoy, se arrastra, se minimiza y recuerda su lugar.
 Alpine.data('stickyNote', (config = {}) => ({
     tasks: config.tasks ?? [],
@@ -497,7 +556,6 @@ Alpine.data('notificationBell', (config = {}) => ({
     loading: false,
     loaded: false,
     ring: false,
-    toasts: [],
     key: `fx-avisos-${config.userId}`,
 
     init() {
@@ -571,44 +629,9 @@ Alpine.data('notificationBell', (config = {}) => ({
     },
 
     toast(notice) {
-        if (this.toasts.some((toast) => toast.id === notice.id)) {
-            return;
+        if (Alpine.store('fxToasts').push(notice)) {
+            this.ringBell();
         }
-        if (this.toasts.length >= 3) {
-            this.dismiss(this.toasts[0]);
-        }
-        this.toasts.push({ ...notice, key: `${notice.id}-${Date.now()}`, show: false, timer: null });
-        // Se toma el objeto reactivo para que la entrada se anime.
-        const toast = this.toasts[this.toasts.length - 1];
-        this.$nextTick(() => {
-            toast.show = true;
-        });
-        this.ringBell();
-        this.schedule(toast, 6000);
-    },
-
-    schedule(toast, ms) {
-        clearTimeout(toast.timer);
-        toast.timer = setTimeout(() => this.dismiss(toast), ms);
-    },
-
-    pause(toast) {
-        clearTimeout(toast.timer);
-    },
-
-    resume(toast) {
-        this.schedule(toast, 2500);
-    },
-
-    dismiss(toast) {
-        if (!toast) {
-            return;
-        }
-        clearTimeout(toast.timer);
-        toast.show = false;
-        setTimeout(() => {
-            this.toasts = this.toasts.filter((item) => item.key !== toast.key);
-        }, 250);
     },
 
     ringBell() {
@@ -619,6 +642,258 @@ Alpine.data('notificationBell', (config = {}) => ({
                 this.ring = false;
             }, 1000);
         });
+    },
+}));
+
+// "En linea" y chat interno uno a uno. Sin websockets (hosting compartido):
+// consulta cada 30 s con la ventana cerrada, 20 s con la lista abierta y 8 s
+// dentro de una conversacion. Solo mientras la pestana esta a la vista.
+Alpine.data('teamChat', (config = {}) => ({
+    online: config.online ?? 0,
+    unread: config.unread ?? 0,
+    open: false,
+    view: 'list',
+    tab: 'online',
+    loading: false,
+    people: [],
+    conversations: [],
+    contacts: [],
+    search: '',
+    partner: null,
+    messages: [],
+    vistoHasta: null,
+    canWrite: true,
+    draft: '',
+    sending: false,
+    error: '',
+    timer: null,
+    key: `fx-chat-${config.userId}`,
+
+    init() {
+        const seen = Date.parse(localStorage.getItem(this.key) || '') || 0;
+        (config.recent ?? [])
+            .filter((notice) => Date.parse(notice.creado) > seen)
+            .forEach((notice, index) => setTimeout(() => Alpine.store('fxToasts').push(notice), 700 + index * 400));
+        this.markSeen(config.now);
+
+        setInterval(() => {
+            if (document.visibilityState === 'visible' && !this.open) {
+                this.poll();
+            }
+        }, 30000);
+        window.addEventListener('open-chat', (event) => this.openWith(event.detail));
+    },
+
+    markSeen(timestamp) {
+        if (timestamp) {
+            localStorage.setItem(this.key, timestamp);
+        }
+    },
+
+    async poll() {
+        try {
+            const { data } = await window.axios.get(config.statusUrl, { params: { desde: localStorage.getItem(this.key) || '' } });
+            this.online = data.online;
+            this.unread = data.unread;
+            data.nuevos.forEach((notice, index) => setTimeout(() => Alpine.store('fxToasts').push(notice), index * 400));
+            this.markSeen(data.ahora);
+        } catch (error) {
+            // Se reintenta en el siguiente ciclo.
+        }
+    },
+
+    toggle() {
+        if (this.open) {
+            this.close();
+        } else {
+            this.show();
+        }
+    },
+
+    async show() {
+        this.open = true;
+        this.view = 'list';
+        this.partner = null;
+        await this.loadList();
+        this.startPolling();
+    },
+
+    close() {
+        this.open = false;
+        this.partner = null;
+        this.view = 'list';
+        clearInterval(this.timer);
+        this.timer = null;
+    },
+
+    startPolling() {
+        clearInterval(this.timer);
+        this.timer = setInterval(() => {
+            if (document.visibilityState !== 'visible' || !this.open) {
+                return;
+            }
+            if (this.view === 'conversation') {
+                this.loadNew();
+            } else {
+                this.loadList(true);
+            }
+        }, this.view === 'conversation' ? 8000 : 20000);
+    },
+
+    async loadList(silent = false) {
+        if (!silent) {
+            this.loading = true;
+        }
+        try {
+            const { data } = await window.axios.get(config.indexUrl);
+            this.people = data.online;
+            this.conversations = data.conversations;
+            this.contacts = data.contacts;
+            this.unread = data.unread;
+            this.online = data.online.length;
+            if (!silent && this.unread > 0) {
+                this.tab = 'chats';
+            }
+        } catch (error) {
+            this.error = 'No se pudo cargar el equipo.';
+        } finally {
+            this.loading = false;
+        }
+    },
+
+    async openWith(userId) {
+        this.open = true;
+        await this.openConversation(userId);
+    },
+
+    async openConversation(userId) {
+        this.view = 'conversation';
+        this.partner = { id: userId, name: '', initials: '', status: null, role: '' };
+        this.messages = [];
+        this.error = '';
+        this.loading = true;
+        try {
+            const { data } = await window.axios.get(`${config.chatUrl}/${userId}`);
+            this.apply(data, true);
+        } catch (error) {
+            this.error = 'No se pudo abrir la conversación.';
+        } finally {
+            this.loading = false;
+        }
+        this.startPolling();
+        this.$nextTick(() => this.$refs.draft?.focus());
+    },
+
+    apply(data, replace) {
+        this.partner = data.partner;
+        this.canWrite = data.puede_escribir;
+        this.vistoHasta = data.visto_hasta;
+        this.unread = data.unread;
+        if (replace) {
+            this.messages = data.messages;
+        } else {
+            data.messages.forEach((message) => {
+                if (!this.messages.some((existing) => existing.id === message.id)) {
+                    this.messages.push(message);
+                }
+            });
+        }
+        if (replace || data.messages.length) {
+            this.scrollDown();
+        }
+    },
+
+    async loadNew() {
+        if (!this.partner) {
+            return;
+        }
+        const last = this.messages.length ? this.messages[this.messages.length - 1].id : 0;
+        try {
+            const { data } = await window.axios.get(`${config.chatUrl}/${this.partner.id}`, { params: { despues: last } });
+            this.apply(data, false);
+        } catch (error) {
+            // Se reintenta en el siguiente ciclo.
+        }
+    },
+
+    async send() {
+        const texto = this.draft.trim();
+        if (!texto || this.sending || !this.partner) {
+            return;
+        }
+        this.sending = true;
+        this.error = '';
+        try {
+            const { data } = await window.axios.post(`${config.chatUrl}/${this.partner.id}`, { texto }, jsonHeaders);
+            this.messages.push(data.message);
+            this.draft = '';
+            this.scrollDown();
+            this.$nextTick(() => this.autosize());
+        } catch (error) {
+            this.error = error.response?.data?.message || 'No se pudo enviar. Intenta otra vez.';
+        } finally {
+            this.sending = false;
+        }
+    },
+
+    back() {
+        this.view = 'list';
+        this.partner = null;
+        this.loadList(true);
+        this.startPolling();
+    },
+
+    scrollDown() {
+        this.$nextTick(() => {
+            const thread = this.$refs.thread;
+            if (thread) {
+                thread.scrollTop = thread.scrollHeight;
+            }
+        });
+    },
+
+    autosize() {
+        const field = this.$refs.draft;
+        if (!field) {
+            return;
+        }
+        field.style.height = 'auto';
+        field.style.height = `${Math.min(field.scrollHeight, 120)}px`;
+    },
+
+    onKey(event) {
+        if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            this.send();
+        }
+    },
+
+    filtered(list) {
+        const query = this.search.trim().toLowerCase();
+        return query ? list.filter((person) => (person.name || person.user?.name || '').toLowerCase().includes(query)) : list;
+    },
+
+    newDay(index) {
+        return index === 0 || this.messages[index - 1].day !== this.messages[index].day;
+    },
+
+    get lastMineId() {
+        const mine = this.messages.filter((message) => message.mine);
+        return mine.length ? mine[mine.length - 1].id : null;
+    },
+
+    avatar(id) {
+        const palette = [
+            'bg-sky-100 text-sky-700',
+            'bg-violet-100 text-violet-700',
+            'bg-amber-100 text-amber-800',
+            'bg-rose-100 text-rose-700',
+            'bg-emerald-100 text-emerald-700',
+            'bg-indigo-100 text-indigo-700',
+            'bg-teal-100 text-teal-700',
+            'bg-orange-100 text-orange-700',
+        ];
+        return palette[Number(id) % palette.length];
     },
 }));
 

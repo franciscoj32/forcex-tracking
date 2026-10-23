@@ -127,6 +127,10 @@
                             <div class="flex shrink-0 items-center gap-2">{{ $actions }}</div>
                         @endisset
 
+                        @if ($teamChat)
+                            @include('presence.partials.team-chat')
+                        @endif
+
                         @if ($productivity)
                             @include('productivity.partials.bell')
                         @endif
@@ -160,6 +164,10 @@
                     {{ $slot }}
                 </main>
             </div>
+
+            @if ($productivity || $teamChat)
+                @include('partials.toasts')
+            @endif
 
             @if ($productivity)
                 @include('productivity.partials.post-it')

@@ -1,26 +1,11 @@
 {{--
-    Campanita de avisos in-app (modulo de Productividad) y avisos de la esquina.
+    Campanita de avisos in-app (modulo de Productividad).
     Sutil: sin sonido, maximo 3 a la vez y se van solos en unos segundos.
 --}}
 @php
     // Color e icono de cada tipo de aviso.
-    $noticeStyles = [
-        'tarea' => 'bg-sky-100 text-sky-700',
-        'por_vencer' => 'bg-amber-100 text-amber-700',
-        'pizarra' => 'bg-violet-100 text-violet-700',
-        'cumpleanos' => 'bg-pink-100 text-pink-600',
-        'aviso' => 'bg-slate-100 text-slate-600',
-    ];
-    $noticeBars = [
-        'tarea' => 'bg-sky-400',
-        'por_vencer' => 'bg-amber-400',
-        'pizarra' => 'bg-violet-400',
-        'cumpleanos' => 'bg-pink-400',
-        'aviso' => 'bg-slate-300',
-    ];
-    $noticeIcons = collect(['tarea' => 'tasks', 'por_vencer' => 'clock', 'pizarra' => 'megaphone', 'cumpleanos' => 'cake', 'aviso' => 'bell'])
-        ->map(fn (string $icon) => \Illuminate\Support\Facades\Blade::render('<x-nav-icon :name="$icon" class="h-4 w-4" />', ['icon' => $icon]))
-        ->all();
+    $noticeStyles = \App\Support\NoticeStyle::bubbles();
+    $noticeIcons = \App\Support\NoticeStyle::icons();
 @endphp
 
 <div
@@ -102,30 +87,5 @@
         </div>
     </div>
 
-    {{-- Avisos de la esquina --}}
-    <template x-teleport="body">
-        <div class="pointer-events-none fixed right-4 top-16 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
-            <template x-for="toast in toasts" :key="toast.key">
-                <div x-show="toast.show"
-                    x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 translate-x-6" x-transition:enter-end="opacity-100 translate-x-0"
-                    x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100 translate-x-0" x-transition:leave-end="opacity-0 translate-x-6"
-                    x-on:mouseenter="pause(toast)" x-on:mouseleave="resume(toast)"
-                    class="fx-toast pointer-events-auto relative overflow-hidden rounded-xl border border-slate-200/80 bg-white/95 shadow-lg shadow-slate-900/10 backdrop-blur">
-                    <a :href="toast.url" class="flex gap-3 p-3 pr-9">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                            :class="@js($noticeStyles)[toast.tipo] ?? @js($noticeStyles['aviso'])"
-                            x-html="@js($noticeIcons)[toast.tipo] ?? @js($noticeIcons['aviso'])"></span>
-                        <span class="min-w-0">
-                            <span class="block text-sm font-semibold text-slate-900" x-text="toast.titulo"></span>
-                            <span class="mt-0.5 block text-xs leading-snug text-slate-600" x-text="toast.texto"></span>
-                        </span>
-                    </a>
-                    <button type="button" x-on:click="dismiss(toast)" class="absolute right-2 top-2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600" aria-label="Cerrar aviso">
-                        <x-nav-icon name="close" class="h-3.5 w-3.5" />
-                    </button>
-                    <span class="fx-toast-progress absolute inset-x-0 bottom-0 h-0.5" :class="@js($noticeBars)[toast.tipo] ?? @js($noticeBars['aviso'])"></span>
-                </div>
-            </template>
-        </div>
-    </template>
+    {{-- Los avisos de la esquina viven en partials/toasts (compartidos con el chat). --}}
 </div>

@@ -180,6 +180,24 @@ Las alertas son plazos que el sistema detecta solo. Las tareas son lo que depend
 
 ---
 
+## 5d. Conexiones, "en línea" y chat interno
+
+- **Historial de ingresos (siempre activo):** cada ingreso guarda la hora de entrada y de salida, el equipo (PC, celular o tablet) y el navegador. Si alguien cierra el navegador sin "Cerrar sesión", la salida se estima con su última actividad y se marca "aprox.". Se guardan 30 días.
+  - **Usuarios** (solo la Gerente) muestra la columna "Último ingreso", o "En línea" si está conectado.
+  - La ficha de cada usuario muestra "Conexiones de los últimos 7 días".
+  - La cuenta de Desarrollo no aparece.
+- **Última actividad:** se guarda como máximo una vez por minuto por usuario. "En línea" quiere decir actividad en los últimos 5 minutos sin haber cerrado sesión.
+- **Módulo opcional "En línea y chat"** (Configuración → Módulos, solo Desarrollo):
+  - En la barra superior aparece "● N en línea". Al hacer clic se abre una ventana lateral con tres pestañas: **En línea**, **Chats** y **Escribir**.
+  - **Quién ve a quién:** la Gerente ve a todo el equipo; los demás se ven entre ellos, pero no ven a la Gerente; la cuenta de Desarrollo no la ve nadie.
+  - **A quién se puede escribir:** a cualquiera del equipo activo, aunque no esté conectado (lo verá al entrar). A la Gerente también, aunque no se vea si está conectada. A la cuenta de Desarrollo solo se le puede responder.
+  - **Cómo funciona el chat:** es uno a uno y privado (ni la Gerente lee chats ajenos). Muestra "Visto" y se envía con Enter. Los mensajes nuevos aparecen como aviso en la esquina y como número sobre "en línea". Se guardan 90 días.
+  - **Sin websockets** (el hosting compartido no los permite): con la ventana cerrada consulta cada 30 segundos, con la lista abierta cada 20 y dentro de una conversación cada 8. Solo mientras la pestaña está a la vista.
+- **Limpieza:** `model:prune`, a las 3:00, borra los ingresos de más de 30 días y los mensajes de más de 90.
+- **Datos personales:** el historial de ingresos y el chat son datos del personal; conviene informarlo al equipo (Ley 29733).
+
+---
+
 ## 6. Finanzas
 
 - **Tarifas de venta por RO:** concepto, monto y moneda (USD o PEN).
@@ -245,6 +263,7 @@ Incluyen 15 RO (FX-OT-250001 a 250015), documentos por validar y observados, cam
 | Pre-alerta de llegada | `app/Services/PreAlertService.php`, `app/Http/Controllers/ShipmentPreAlertController.php`, `app/Models/ShipmentPreAlert.php`, `resources/views/shipments/pre-alert.blade.php` |
 | Tareas del Inicio | `app/Services/ActionInbox.php`, `app/Support/ShipmentAttention.php` |
 | Correos | `app/Services/ShipmentNotifier.php`, `app/Support/MailSubject.php`, `app/Jobs/SendTrackingMail.php`, `resources/views/vendor/mail/` |
+| Conexiones y chat | `app/Services/Presence/` (`SessionTracker`, `TeamChat`), `app/Http/Middleware/TrackLastActivity.php`, `app/Http/Controllers/Presence/TeamChatController.php`, `routes/chat.php`, `app/Models/UserLogin.php`, `app/Models/ChatMessage.php`, `resources/views/presence/`, `resources/views/partials/toasts.blade.php` |
 | Productividad (opcional) | `routes/productivity.php`, `app/Http/Controllers/Productivity/`, `app/Services/Productivity/`, `app/Models/Task.php`, `app/Models/Announcement.php`, `app/Notifications/`, `app/Http/Middleware/EnsureModuleEnabled.php`, `resources/views/productivity/` |
 | Cotizaciones | `app/Models/Quotation.php`, `app/Services/QuotationService.php`, `app/Http/Controllers/QuotationController.php`, `app/Policies/QuotationPolicy.php`, `resources/views/quotations/`, `resources/views/pdf/quotation.blade.php` |
 | WhatsApp al cliente | `app/Support/WhatsApp.php`, `app/Http/Controllers/ShipmentWhatsAppController.php`, `resources/views/shipments/tabs/tracking.blade.php` |

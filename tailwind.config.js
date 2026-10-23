@@ -22,6 +22,7 @@ export default {
         './resources/views/**/*.blade.php',
         './resources/js/**/*.js',
         './app/Support/ChartPalette.php',
+        './app/Support/NoticeStyle.php',
         './app/Services/Alerts/AlertLevel.php',
     ],
 
