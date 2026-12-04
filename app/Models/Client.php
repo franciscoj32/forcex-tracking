@@ -28,6 +28,32 @@ class Client extends Model
         self::APPROVAL_REJECTED => 'Rechazado',
     ];
 
+    /*
+     | Etapas de la cartera comercial (misma ficha, mismos datos):
+     | prospecto <-> seguimiento -> cliente. "Cliente" es definitivo.
+     */
+    public const STAGE_PROSPECT = 'prospecto';
+    public const STAGE_FOLLOW_UP = 'seguimiento';
+    public const STAGE_CUSTOMER = 'cliente';
+
+    public const STAGES = [self::STAGE_CUSTOMER, self::STAGE_PROSPECT, self::STAGE_FOLLOW_UP];
+
+    /** Etapas entre las que el Comercial mueve libremente la ficha. */
+    public const OPEN_STAGES = [self::STAGE_PROSPECT, self::STAGE_FOLLOW_UP];
+
+    public const STAGE_LABELS = [
+        self::STAGE_CUSTOMER => 'Cliente',
+        self::STAGE_PROSPECT => 'Prospecto',
+        self::STAGE_FOLLOW_UP => 'Seguimiento',
+    ];
+
+    /** Nombre de la lista (menu) de cada etapa. */
+    public const STAGE_LISTS = [
+        self::STAGE_CUSTOMER => ['Clientes', 'clientes.index'],
+        self::STAGE_PROSPECT => ['Prospectos', 'prospectos.index'],
+        self::STAGE_FOLLOW_UP => ['Seguimiento', 'seguimiento.index'],
+    ];
+
     public const CREDIT_CASH = 'contado';
     public const CREDIT_TERM = 'credito';
 
@@ -59,6 +85,7 @@ class Client extends Model
     {
         return [
             'aprobado_en' => 'datetime',
+            'cliente_desde' => 'datetime',
             'dias_credito' => 'integer',
             'linea_credito' => 'decimal:2',
         ];
@@ -91,12 +118,94 @@ class Client extends Model
         return $this->belongsTo(User::class, 'aprobado_por_id');
     }
 
-    /** Clientes que pueden recibir nuevas RO: aprobados y activos. */
+    /** Comercial duenio de la cuenta. */
+    public function comercial(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'comercial_id');
+    }
+
+    public function quotations(): HasMany
+    {
+        return $this->hasMany(Quotation::class);
+    }
+
+    /**
+     * Fichas que el usuario puede ver:
+     * - Gerencia: todas.
+     * - Comercial: todos los clientes y solo sus prospectos y seguimientos.
+     * - Customer y Operaciones: solo los clientes.
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isAdmin()) {
+            return $query;
+        }
+
+        if ($user->isComercial()) {
+            return $query->where(fn (Builder $visible) => $visible
+                ->where('etapa', self::STAGE_CUSTOMER)
+                ->orWhere('comercial_id', $user->id));
+        }
+
+        return $query->where('etapa', self::STAGE_CUSTOMER);
+    }
+
+    public function scopeStage(Builder $query, string $stage): Builder
+    {
+        return $query->where('etapa', $stage);
+    }
+
+    /**
+     * Clientes a los que se les puede emitir una RO: activos. Emitir la RO
+     * convierte en cliente a un prospecto o seguimiento.
+     */
     public function scopeOperable(Builder $query): Builder
     {
-        return $query
-            ->where('estado_aprobacion', self::APPROVAL_APPROVED)
-            ->where('estado', 'activo');
+        return $query->where('estado', 'activo');
+    }
+
+    public function isCustomerStage(): bool
+    {
+        return $this->etapa === self::STAGE_CUSTOMER;
+    }
+
+    public function isOpenStage(): bool
+    {
+        return in_array($this->etapa, self::OPEN_STAGES, true);
+    }
+
+    public function stageLabel(): string
+    {
+        return self::STAGE_LABELS[$this->etapa] ?? ucfirst((string) $this->etapa);
+    }
+
+    public function stageBadge(): string
+    {
+        return match ($this->etapa) {
+            self::STAGE_PROSPECT => 'bg-sky-100 text-sky-800',
+            self::STAGE_FOLLOW_UP => 'bg-amber-100 text-amber-800',
+            default => 'bg-green-100 text-green-800',
+        };
+    }
+
+    /** Ya compro: pasa a "cliente" para siempre. */
+    public function markAsCustomer(): bool
+    {
+        if ($this->isCustomerStage()) {
+            return false;
+        }
+
+        $this->forceFill(['etapa' => self::STAGE_CUSTOMER, 'cliente_desde' => now()])->save();
+
+        return true;
+    }
+
+    /** Datos que faltan para operar como cliente (se completan en la ficha). */
+    public function missingCustomerData(): array
+    {
+        return array_keys(array_filter([
+            'dirección fiscal' => blank($this->direccion),
+        ]));
     }
 
     public function scopePendingApproval(Builder $query): Builder
@@ -121,7 +230,7 @@ class Client extends Model
 
     public function canOperate(): bool
     {
-        return $this->isApproved() && $this->estado === 'activo';
+        return $this->estado === 'activo';
     }
 
     public function approvalLabel(): string

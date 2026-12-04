@@ -79,7 +79,7 @@ class QuotationController extends Controller
 
         return view('quotations.index', [
             'quotations' => $filters[$view]($base())
-                ->with(['comercial:id,name', 'items'])
+                ->with(['comercial:id,name', 'items', 'client:id,etapa'])
                 ->latest('fecha')
                 ->latest('id')
                 ->paginate(15)
@@ -101,7 +101,9 @@ class QuotationController extends Controller
         $quotation = $this->quotations->newQuotation();
 
         // "Cotizar" desde la ficha del cliente: llega con sus datos.
-        if ($client = Client::query()->with('contacts')->find($request->integer('client_id'))) {
+        $client = Client::query()->with('contacts')->find($request->integer('client_id'));
+
+        if ($client && $request->user()->can('view', $client)) {
             $contact = $client->contacts->first();
             $quotation->fill([
                 'ruc' => $client->ruc,
@@ -303,14 +305,25 @@ class QuotationController extends Controller
             return response()->json(['found' => false]);
         }
 
-        $client = Client::query()->with('contacts')->where('ruc', $ruc)->first();
+        $client = Client::query()->with(['contacts', 'comercial:id,name'])->where('ruc', $ruc)->first();
 
         if (! $client) {
             return response()->json(['found' => false]);
         }
 
+        // Prospecto o seguimiento de otro Comercial: no se muestran sus datos.
+        if (! $request->user()->can('view', $client)) {
+            return response()->json([
+                'found' => true,
+                'blocked' => true,
+                'message' => "Esta empresa ya la trabaja {$client->comercial?->name} ({$client->stageLabel()}).",
+            ]);
+        }
+
         return response()->json([
             'found' => true,
+            'blocked' => false,
+            'stage' => $client->stageLabel(),
             'client' => [
                 'razon_social' => $client->razon_social,
                 'direccion' => $client->direccion,
@@ -401,8 +414,18 @@ class QuotationController extends Controller
 
         unset($data['items']);
 
-        // Si el RUC ya es cliente, la cotizacion queda vinculada a su ficha.
-        $data['client_id'] = Client::query()->where('ruc', $data['ruc'])->value('id');
+        // Si el RUC ya tiene ficha, la cotizacion queda vinculada a ella. Si es un
+        // prospecto o seguimiento de otro Comercial, no se puede cotizar.
+        // Si no existe, QuotationService la crea como prospecto.
+        $client = Client::query()->with('comercial:id,name')->where('ruc', $data['ruc'])->first();
+
+        if ($client && ! $request->user()->can('view', $client)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'ruc' => "Esta empresa ya la trabaja {$client->comercial?->name} ({$client->stageLabel()}). Coordina con la Gerencia si debe pasar a tu cartera.",
+            ]);
+        }
+
+        $data['client_id'] = $client?->id;
         $data['contacto_correo'] = filled($data['contacto_correo'] ?? null) ? mb_strtolower(trim($data['contacto_correo'])) : null;
 
         return [$data, $items];

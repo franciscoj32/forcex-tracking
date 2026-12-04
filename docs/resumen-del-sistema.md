@@ -15,8 +15,8 @@ Está pensada como piloto de un producto que después se venderá a varias empre
 | Rol | Qué hace en el sistema |
 |---|---|
 | **Desarrollo** (oculto) | Cuenta técnica por encima del Gerente. Tiene todos sus permisos y además cambia la marca (nombre, logo, sigla, colores) y activa los módulos opcionales. No aparece en la lista de usuarios, en los selectores ni en el ranking, no recibe los correos del negocio y nadie más puede abrirla, editarla ni borrarla. Rol interno `desarrollo`. |
-| **Administrador / Gerente** | Ve todo. Aprueba clientes, puede forzar el crédito de una RO, gestiona usuarios y conceptos de tarifa. En **Configuración** solo ve el tipo de cambio, los datos de la empresa para documentos, las cotizaciones y las alertas. Ve el panel del mes, el ranking de comerciales y las alertas escaladas, y recibe los correos para el Administrador. |
-| **Comercial** | Registra clientes (quedan pendientes de aprobación) y crea las RO con sus tarifas de venta. Ve sus ventas, su margen y su puesto en el ranking. Solo puede corregir sus RO mientras están en "Creación Routing Order". |
+| **Administrador / Gerente** | Ve todo, incluida la cartera de cada Comercial, y puede reasignar cuentas. Puede forzar el crédito de una RO, gestiona usuarios y conceptos de tarifa. En **Configuración** solo ve el tipo de cambio, los datos de la empresa para documentos, las cotizaciones y las alertas. Ve el panel del mes, el ranking de comerciales y las alertas escaladas, y recibe los correos para el Administrador. |
+| **Comercial** | Lleva su cartera (Prospectos, Seguimiento y Clientes), cotiza y crea las RO con sus tarifas de venta. No necesita aprobación de la Gerencia. Ve sus ventas, su margen y su puesto en el ranking. Solo puede corregir sus RO mientras están en "Creación Routing Order". |
 | **Customer Service** | Es el único punto de contacto con el cliente. Asigna el operador, valida los cambios de ETD/ETA antes de que el cliente los vea, valida documentos (aprobar u observar) y escribe notas al cliente. |
 | **Operaciones** | Es dueño de los datos técnicos: BL, naviera, fechas, cut-off, contenedores, tarja, almacén, días libres y ubicación. Registra hitos, sube documentos, registra provisiones (costos de proveedores) y facturas. |
 | **Cliente** | No entra al panel interno. Consulta su carga en el **tracking público** con su código (FX-XXXXXXXX) y recibe correos automáticos. |
@@ -27,7 +27,7 @@ La matriz de permisos completa se ve en **Roles** (solo Admin).
 
 ## 2. Recorrido de una RO
 
-1. **Cliente nuevo.** El Comercial lo registra con su RUC, contactos y condición de crédito. El Admin lo aprueba o lo rechaza con un motivo. Hasta que esté aprobado no se le puede emitir una RO.
+1. **Prospecto → Cliente.** El Comercial registra la empresa como Prospecto (o la crea al cotizar un RUC nuevo), la pasa a Seguimiento cuando la trabaja y queda como **Cliente** cuando acepta una cotización o se le emite una RO. Ver la sección 3b.
 2. **Nueva RO.** El Comercial carga los datos comerciales (cliente, OT, RO, tipo FCL/LCL/Aéreo, Incoterm, puertos, Customer asignado) y las **tarifas de venta**. La RO toma el tipo de cambio del día y lo deja fijo.
    - El sistema genera un **código de seguimiento** y envía el **correo A** al Customer y al cliente.
 3. **Coordinación.** El Customer asigna el operador.
@@ -56,8 +56,8 @@ Cada cambio de la ficha queda en el **historial interno** del embarque: quién c
 | **Embarques** | Lista con vistas rápidas: Activos, Retrasados, Arriban en 7 días, Fecha por validar, Finalizados y Todos. Búsqueda por OT, RO, BL, nave o código; filtros por cliente, tipo y "Solo míos"; RO destacadas (fijadas); exportación a Excel. |
 | **Actualización masiva** | Desde Embarques. Agrupa las RO activas por **nave y viaje**. Permite cambiar la ETD o la ETA (Operaciones y Admin) o registrar un hito (también el Customer) a varias RO a la vez, hasta 50. Cada RO se revisa con sus reglas; las que no cumplen se omiten y se muestra el motivo. El cut-off no se cambia en masa. |
 | **Ficha del embarque** | Encabezado con el código de seguimiento resaltado y el bloque "Requiere atención". Pestañas: **Resumen**, **Seguimiento**, **Documentos** y **Finanzas**, cada una con su icono. PDF del estado para enviar al cliente. |
-| **Clientes** | Vistas Todos, Por aprobar, Aprobados y Rechazados. Ficha con contactos, crédito y embarques, y botón **Cotizar**. |
-| **Cotizaciones** | Debajo de Clientes. Vistas Todas, Borradores, Enviadas, Aceptadas, Rechazadas y Vencidas; búsqueda por número, RUC o razón social; filtro por comercial (Admin y Customer). Ver la sección 5b. |
+| **Comercial → Clientes, Prospectos y Seguimiento** | Tres listas de la misma ficha según su etapa, con buscador y filtro por comercial (Gerencia). Ficha con etapa, contactos, crédito, cotizaciones y (en clientes) embarques. Ver la sección 3b. |
+| **Cotizaciones** | En el grupo Comercial. Vistas Todas, Borradores, Enviadas, Aceptadas, Rechazadas y Vencidas; búsqueda por número, RUC o razón social; filtro por comercial (Admin y Customer). Ver la sección 5b. |
 | **Provisiones** | Costos de proveedores: Por pagar, Pagados y Todos. Se crean desde una ventana emergente. Por defecto se agrupan **por proveedor** (para pagar en bloque); también por RO o sin agrupar. Cada grupo muestra cuántas provisiones tiene, cuántas están por pagar y su total por moneda. |
 | **Facturación** | Facturas al cliente: Por cobrar, Pagadas y Todas. Se crean desde una ventana emergente. Por defecto se agrupan **por cliente** (para cobrar); también por RO o sin agrupar. |
 | **Proveedores** y **Conceptos** | Catálogos de proveedores y de conceptos de tarifa (flete, THC, etc.). |
@@ -65,6 +65,20 @@ Cada cambio de la ficha queda en el **historial interno** del embarque: quién c
 | **Usuarios**, **Roles** y **Configuración** | Solo Admin. En Configuración se definen la marca (empresa, programa, sigla, logo, colores), el tipo de cambio de referencia y los umbrales de las alertas. |
 | **Perfil** | Datos propios y contraseña. |
 | **Tracking público** | `/tracking-publico`, sin contraseña, con el código de la RO. Muestra el estado en lenguaje simple, las fechas publicadas y las notas del Customer. |
+
+### 3b. Cartera comercial por etapas
+
+- **Una sola ficha por empresa** con los mismos datos y contactos (los que se quiera) en todas las etapas. Cambiar de etapa no pierde nada.
+- **Etapas:** Prospecto (cliente potencial) ⇄ Seguimiento (ya se le trabaja) → **Cliente** (ya compró, definitivo).
+  - Entre Prospecto y Seguimiento se mueve con un botón en la ficha, cuando el Comercial quiera.
+  - Pasa a Cliente sola cuando **se acepta una de sus cotizaciones** o se le emite una RO. No vuelve atrás.
+  - Se puede registrar directamente como Cliente a una empresa que ya compró antes.
+- **Datos obligatorios:** razón social, RUC y al menos un contacto, siempre. La dirección fiscal, solo en Clientes (si falta, la ficha lo avisa).
+- **Sin aprobación de la Gerencia.**
+- **Quién ve qué:** el Comercial ve todos los clientes y solo **sus** prospectos y seguimientos; la Gerencia ve todo y reasigna el Comercial de una cuenta; Customer y Operaciones solo ven Clientes.
+- **RUC repetido:** si la empresa ya existe, el sistema dice en qué etapa está y quién la trabaja. Un Comercial no puede cotizar la cuenta de otro.
+- **Cotizar un RUC nuevo** crea la ficha como Prospecto del Comercial que cotiza.
+- **Empezar de cero:** `php artisan forcex:borrar-clientes --si` borra todas las fichas, sus embarques, cotizaciones y archivos. No toca usuarios ni configuración. Hacer un respaldo antes.
 
 La interfaz está en español, tiene menú lateral claro, funciona en celular (con menú desplegable), tiene buscador global y usa la fuente IBM Plex Sans incluida en el proyecto.
 
@@ -130,7 +144,6 @@ Las alertas son plazos que el sistema detecta solo. Las tareas son lo que depend
 | Pre-alerta de llegada (la envía el Customer) | Contactos del cliente; agencia de aduana, transportista y otros correos que elija el Customer (uno por destinatario) |
 | Nota del Customer | Contactos del cliente |
 | Cotización enviada (PDF adjunto) | Correos que elige el Comercial; las respuestas le llegan al Comercial |
-| Cliente por aprobar / cliente revisado | Admin / Comercial que lo registró |
 | Resumen diario de alertas (7:00) | Customer, Operador y seguidores de la RO; Admin si hay escaladas |
 
 - **Asunto estándar:** `[Acción] RO | Evento | Cliente | Tipo POL → POD | BL`.

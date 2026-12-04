@@ -297,8 +297,12 @@ Alpine.data('quotationForm', (config = {}) => ({
                 this.lookup = { state: 'missing', contacts: [], name: '' };
                 return;
             }
+            if (data.blocked) {
+                this.lookup = { state: 'blocked', contacts: [], name: '', message: data.message };
+                return;
+            }
             const client = data.client;
-            this.lookup = { state: 'found', contacts: client.contacts, name: client.razon_social };
+            this.lookup = { state: 'found', contacts: client.contacts, name: client.razon_social, stage: data.stage };
             this.customer.razon_social = client.razon_social;
             this.customer.direccion = client.direccion || '';
             const main = client.contacts[0];

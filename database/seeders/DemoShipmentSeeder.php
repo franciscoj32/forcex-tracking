@@ -102,6 +102,14 @@ class DemoShipmentSeeder extends Seeder
                     ]
                 );
 
+                // Cartera comercial: los de prueba ya compraron; su Comercial es quien los registro.
+                $client->forceFill([
+                    'etapa' => Client::STAGE_CUSTOMER,
+                    'comercial_id' => $registeredBy->id,
+                    'cliente_desde' => $client->cliente_desde ?? now()->subDays(20),
+                    'estado_aprobacion' => Client::APPROVAL_APPROVED,
+                ])->save();
+
                 $client->contacts()->delete();
 
                 foreach ($contacts as $index => $contact) {

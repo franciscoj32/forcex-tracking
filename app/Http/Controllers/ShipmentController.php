@@ -192,6 +192,9 @@ class ShipmentController extends Controller
             // Primer hito (visible al cliente con su texto estandar).
             ShipmentEvent::recordState($shipment, $shipment->estado_actual, now(), 'Embarque creado en el sistema.', $user->id);
 
+            // Una RO es una compra: el prospecto o seguimiento pasa a cliente.
+            $client->markAsCustomer();
+
             return $shipment;
         });
 
@@ -405,9 +408,9 @@ class ShipmentController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'username', 'email', 'role']);
 
-        // Solo clientes aprobados y activos; en edicion se conserva el actual.
+        // Solo fichas activas que el usuario puede ver; en edicion se conserva el actual.
         $clients = Client::query()
-            ->operable()
+            ->where(fn ($query) => $query->operable()->visibleTo(auth()->user()))
             ->when($shipment->client_id, fn ($query) => $query->orWhere('id', $shipment->client_id))
             ->orderBy('razon_social')
             ->get(['id', 'razon_social', 'ruc', 'condicion_credito', 'dias_credito']);
@@ -465,8 +468,10 @@ class ShipmentController extends Controller
 
                     if (! $client) {
                         $fail('El cliente seleccionado no existe.');
+                    } elseif ($client->id !== $shipment?->client_id && ! auth()->user()->can('view', $client)) {
+                        $fail('El cliente seleccionado no existe.');
                     } elseif (! $client->canOperate()) {
-                        $fail('El cliente debe estar aprobado por el Administrador y activo para emitir una RO.');
+                        $fail('El cliente está inactivo: actívalo en su ficha para emitir una RO.');
                     }
                 },
             ],

@@ -56,8 +56,9 @@
                 </div>
                 <p class="mt-1 text-xs" aria-live="polite">
                     <span x-show="lookup.state === 'loading'" x-cloak class="text-slate-500">Buscando…</span>
-                    <span x-show="lookup.state === 'found'" x-cloak class="text-green-700">Cliente registrado. Datos completados.</span>
-                    <span x-show="lookup.state === 'missing'" x-cloak class="text-amber-700">No está registrado: completa los datos (queda como prospecto).</span>
+                    <span x-show="lookup.state === 'found'" x-cloak class="text-green-700" x-text="`Ya registrado${lookup.stage ? ' (' + lookup.stage + ')' : ''}. Datos completados.`">Ya registrado. Datos completados.</span>
+                    <span x-show="lookup.state === 'missing'" x-cloak class="text-amber-700">No está registrado: completa los datos. Al guardar se crea como prospecto en tu cartera.</span>
+                    <span x-show="lookup.state === 'blocked'" x-cloak class="text-rose-700" x-text="lookup.message"></span>
                     <span x-show="lookup.state === 'invalid'" x-cloak class="text-rose-700">El RUC debe tener 11 dígitos.</span>
                     <span x-show="lookup.state === 'error'" x-cloak class="text-rose-700">No se pudo buscar. Completa los datos a mano.</span>
                 </p>

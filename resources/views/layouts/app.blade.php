@@ -7,12 +7,27 @@
         @php
             $user = auth()->user();
             $isAdmin = $user->isAdmin();
+            // Etapa de la lista o ficha abierta (Clientes, Prospectos o Seguimiento).
+            $routeClient = request()->route('client');
+            $currentStage = match (true) {
+                request()->routeIs('prospectos.index') => 'prospecto',
+                request()->routeIs('seguimiento.index') => 'seguimiento',
+                $routeClient instanceof \App\Models\Client => $routeClient->etapa,
+                request()->routeIs('clientes.create') => request('etapa', 'prospecto'),
+                request()->routeIs('clientes.*') => 'cliente',
+                default => null,
+            };
             // Grupos del menu. Un grupo sin titulo se muestra sin encabezado.
             $menu = [
                 ['title' => null, 'items' => [
                     ['label' => 'Inicio', 'route' => 'dashboard', 'active' => ['dashboard'], 'icon' => 'home', 'can' => true],
                     ['label' => 'Embarques', 'route' => 'embarques.index', 'active' => ['embarques.*'], 'icon' => 'shipments', 'can' => true],
-                    ['label' => 'Clientes', 'route' => 'clientes.index', 'active' => ['clientes.*'], 'icon' => 'clients', 'can' => $user->can('viewAny', \App\Models\Client::class)],
+                ]],
+                // Cartera comercial: la ficha abierta marca la lista de su etapa.
+                ['title' => 'Comercial', 'items' => [
+                    ['label' => 'Clientes', 'route' => 'clientes.index', 'active' => [], 'isActive' => $currentStage === 'cliente', 'icon' => 'clients', 'can' => $user->can('viewAny', \App\Models\Client::class)],
+                    ['label' => 'Prospectos', 'route' => 'prospectos.index', 'active' => [], 'isActive' => $currentStage === 'prospecto', 'icon' => 'search', 'can' => $user->can('viewPipeline', \App\Models\Client::class)],
+                    ['label' => 'Seguimiento', 'route' => 'seguimiento.index', 'active' => [], 'isActive' => $currentStage === 'seguimiento', 'icon' => 'clock', 'can' => $user->can('viewPipeline', \App\Models\Client::class)],
                     ['label' => 'Cotizaciones', 'route' => 'cotizaciones.index', 'active' => ['cotizaciones.*'], 'icon' => 'quotation', 'can' => $user->can('viewAny', \App\Models\Quotation::class)],
                 ]],
                 // Modulo opcional de Productividad (solo si esta encendido en Configuracion).
@@ -68,7 +83,7 @@
                                     <p class="fx-nav-group-title">{{ $group['title'] }}</p>
                                 @endif
                                 @foreach ($visibleItems as $item)
-                                    @php $isActive = collect($item['active'])->contains(fn ($pattern) => request()->routeIs($pattern)); @endphp
+                                    @php $isActive = $item['isActive'] ?? collect($item['active'])->contains(fn ($pattern) => request()->routeIs($pattern)); @endphp
                                     <a href="{{ route($item['route']) }}" @class(['fx-nav-link', 'fx-nav-link-active' => $isActive]) @if ($isActive) aria-current="page" @endif>
                                         <x-nav-icon :name="$item['icon']" class="fx-nav-icon" />
                                         <span>{{ $item['label'] }}</span>

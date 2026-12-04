@@ -61,7 +61,7 @@
                     <div class="min-w-0">
                         <p class="truncate text-slate-900">{{ $quotation->razon_social }}</p>
                         <p class="truncate text-xs text-slate-500">
-                            RUC {{ $quotation->ruc }}{{ $quotation->client_id ? '' : ' · Prospecto' }}
+                            RUC {{ $quotation->ruc }}{{ $quotation->client && ! $quotation->client->isCustomerStage() ? ' · '.$quotation->client->stageLabel() : '' }}
                         </p>
                     </div>
                     <p class="min-w-0 truncate text-slate-700">

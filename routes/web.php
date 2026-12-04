@@ -44,8 +44,12 @@ Route::get('/cotizacion-pdf/{quotation}', [QuotationController::class, 'publicPd
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
+    // Cartera comercial: misma ficha, tres listas segun la etapa.
+    Route::get('/prospectos', [ClientController::class, 'index'])->defaults('etapa', 'prospecto')->name('prospectos.index');
+    Route::get('/seguimiento', [ClientController::class, 'index'])->defaults('etapa', 'seguimiento')->name('seguimiento.index');
     Route::resource('clientes', ClientController::class)
         ->parameters(['clientes' => 'client']);
+    Route::post('/clientes/{client}/etapa', [ClientController::class, 'changeStage'])->name('clientes.etapa');
     Route::post('/clientes/{client}/aprobar', [ClientController::class, 'approve'])->name('clientes.approve');
     Route::post('/clientes/{client}/rechazar', [ClientController::class, 'reject'])->name('clientes.reject');
     Route::post('/clientes/{client}/contactos', [ClientContactController::class, 'store'])->name('clientes.contactos.store');

@@ -68,7 +68,9 @@ rsync -a --delete \
 echo "==> Carpetas de escritura"
 mkdir -p "$APP_DIR/storage/app/private" "$APP_DIR/storage/app/public" \
   "$APP_DIR/storage/framework/cache/data" "$APP_DIR/storage/framework/sessions" \
-  "$APP_DIR/storage/framework/views" "$APP_DIR/storage/logs" "$APP_DIR/bootstrap/cache"
+  "$APP_DIR/storage/framework/views" "$APP_DIR/storage/logs" "$APP_DIR/bootstrap/cache" \
+  "$APP_DIR/storage/fonts"
+# storage/fonts: cache de fuentes del generador de PDF (dompdf). Si no existe, los PDF fallan.
 chmod -R u+rwX "$APP_DIR/storage" "$APP_DIR/bootstrap/cache"
 
 echo "==> Publicando la carpeta publica en $PUBLIC_DIR"

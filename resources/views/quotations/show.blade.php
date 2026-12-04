@@ -49,15 +49,15 @@
                 <section class="fx-card">
                     <h2 class="fx-section-title border-b border-slate-200 px-4 py-3">
                         Cliente
-                        @unless ($quotation->client_id)
-                            <span class="fx-badge ml-1 bg-slate-100 text-slate-600">Prospecto</span>
-                        @endunless
+                        @if ($quotation->client)
+                            <span class="fx-badge ml-1 {{ $quotation->client->stageBadge() }}">{{ $quotation->client->stageLabel() }}</span>
+                        @endif
                     </h2>
                     <dl class="divide-y divide-slate-100 px-4 py-1">
                         <div class="{{ $row }}">
                             <dt class="{{ $dt }}">Razón social</dt>
                             <dd class="{{ $dd }}">
-                                @if ($quotation->client)
+                                @if ($quotation->client && auth()->user()->can('view', $quotation->client))
                                     <a href="{{ route('clientes.show', $quotation->client) }}" class="hover:underline">{{ $quotation->razon_social }}</a>
                                 @else
                                     {{ $quotation->razon_social }}

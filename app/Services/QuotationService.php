@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AppSetting;
+use App\Models\Client;
 use App\Models\Quotation;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -57,6 +58,11 @@ class QuotationService
                 $quotation->numero = $this->nextNumber($quotation->fecha->year);
                 $quotation->comercial_id = $user->id;
                 $quotation->estado = Quotation::STATUS_DRAFT;
+            }
+
+            // RUC sin ficha: se registra como prospecto del Comercial que cotiza.
+            if (! $quotation->client_id) {
+                $quotation->client_id = $this->createProspect($quotation, $quotation->comercial_id ?: $user->id)->id;
             }
 
             $quotation->save();
@@ -152,13 +158,54 @@ class QuotationService
         ])->save();
     }
 
-    /** Aceptada, rechazada o de vuelta a enviada (si se marco por error). */
+    /**
+     * Aceptada, rechazada o de vuelta a enviada (si se marco por error).
+     * Aceptada = compro: el prospecto o seguimiento pasa a cliente (definitivo).
+     */
     public function changeStatus(Quotation $quotation, string $status): void
     {
-        $quotation->forceFill([
-            'estado' => $status,
-            'respondida_en' => in_array($status, [Quotation::STATUS_ACCEPTED, Quotation::STATUS_REJECTED], true) ? now() : null,
-        ])->save();
+        DB::transaction(function () use ($quotation, $status) {
+            $quotation->forceFill([
+                'estado' => $status,
+                'respondida_en' => in_array($status, [Quotation::STATUS_ACCEPTED, Quotation::STATUS_REJECTED], true) ? now() : null,
+            ])->save();
+
+            if ($status === Quotation::STATUS_ACCEPTED) {
+                $quotation->client?->markAsCustomer();
+            }
+        });
+    }
+
+    /** Ficha nueva en etapa Prospecto con los datos de la cotizacion. */
+    private function createProspect(Quotation $quotation, int $ownerId): Client
+    {
+        $client = new Client([
+            'razon_social' => $quotation->razon_social,
+            'ruc' => $quotation->ruc,
+            'direccion' => $quotation->direccion,
+            'estado' => 'activo',
+            'condicion_credito' => Client::CREDIT_CASH,
+            'moneda_linea_credito' => 'USD',
+        ]);
+        $client->etapa = Client::STAGE_PROSPECT;
+        $client->comercial_id = $ownerId;
+        $client->registrado_por_id = $ownerId;
+        $client->estado_aprobacion = Client::APPROVAL_APPROVED;
+        $client->aprobado_en = now();
+        $client->save();
+
+        if (filled($quotation->contacto_nombre) && filter_var($quotation->contacto_correo, FILTER_VALIDATE_EMAIL)) {
+            $client->contacts()->create([
+                'nombre' => $quotation->contacto_nombre,
+                'correo' => mb_strtolower($quotation->contacto_correo),
+                'telefono' => $quotation->contacto_telefono,
+                'area' => 'comercial',
+                'recibe_tracking' => true,
+                'es_principal' => true,
+            ]);
+        }
+
+        return $client;
     }
 
     /** Mensaje sugerido para WhatsApp. {nombre} se reemplaza por el contacto en pantalla. */

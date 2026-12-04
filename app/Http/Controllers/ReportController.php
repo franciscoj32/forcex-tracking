@@ -73,7 +73,7 @@ class ReportController extends Controller
             'topClients' => $topClients,
             'ranking' => $canSeeMoney ? $metrics->commercialRanking($shipments) : collect(),
             'canSeeMoney' => $canSeeMoney,
-            'clients' => Client::query()->orderBy('razon_social')->get(['id', 'razon_social']),
+            'clients' => Client::query()->stage(Client::STAGE_CUSTOMER)->orderBy('razon_social')->get(['id', 'razon_social']),
             'commercials' => $user->isAdmin()
                 ? User::query()->where('role', User::ROLE_COMERCIAL)->orderBy('name')->get(['id', 'name'])
                 : collect(),
