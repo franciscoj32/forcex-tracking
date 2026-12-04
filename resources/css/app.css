@@ -122,6 +122,11 @@
         @apply h-10 py-0;
     }
 
+    /* Espacio para la flecha: sin esto el texto queda debajo de ella. */
+    .fx-select {
+        @apply pr-9;
+    }
+
     .fx-textarea {
         @apply py-2;
     }
